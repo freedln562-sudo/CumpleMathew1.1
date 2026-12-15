@@ -25,7 +25,7 @@
       padding: 16px 14px 40px;
     }
 
-    body.modo-admin { padding-bottom: 120px; }
+    body.modo-admin { padding-bottom: 130px; }
 
     .contenedor { width: 100%; max-width: 480px; margin: 0 auto; }
 
@@ -176,6 +176,7 @@
       cursor: pointer;
       text-decoration: none;
       margin-top: 8px;
+      touch-action: manipulation;
     }
 
     .btn-primario { background: var(--amarillo); color: var(--azul-rey); }
@@ -244,7 +245,7 @@
   </style>
 </head>
 <body>
-  <audio id="audioInvitacion" src="musica.mp3" loop preload="metadata"></audio>
+  <audio id="audioInvitacion" src="musica.mp3" loop preload="none"></audio>
 
   <div class="contenedor">
     <!-- PORTADA -->
@@ -258,7 +259,7 @@
           <div class="subtitulo">¡La patrulla está lista para celebrar!</div>
         </div>
         <div class="portada-imagen-wrap">
-          <img src="portada.jpg" alt="Sheriff Labrador" onerror="this.src='personajes.png'" />
+          <img src="portada.jpg" alt="Sheriff Labrador" onerror="this.onerror=null; this.src='personajes.png';" />
         </div>
       </div>
 
@@ -268,12 +269,12 @@
         <div class="pase-cupo" id="pasesInvitadoPortada">Una misión llena de alegría y diversión.</div>
       </div>
 
-      <button class="btn btn-primario" onclick="abrirInvitacion()">🐾 ¡ACEPTAR MISIÓN!</button>
+      <button type="button" class="btn btn-primario" id="btnAbrirInvitacion">🐾 ¡ACEPTAR MISIÓN!</button>
     </section>
 
     <!-- CONTENIDO PRINCIPAL -->
     <main class="tarjeta oculto" id="seccionContenido">
-      <button class="btn btn-secundario" onclick="volverPortada()">⬅️ Volver a la base</button>
+      <button type="button" class="btn btn-secundario" id="btnVolverPortada">⬅️ Volver a la base</button>
 
       <span class="insignia-roja" style="margin-top:14px;">⭐ ¡MISIÓN DE CUMPLEAÑOS AUTORIZADA! ⭐</span>
       <div class="titulo-invitacion">Mathew De León – ¡3 añitos de diversión!</div>
@@ -307,13 +308,13 @@
         <div class="tiempo-box"><span class="tiempo-num" id="segundos">00</span><span class="tiempo-lbl">Seg</span></div>
       </div>
 
-      <button class="btn btn-rojo" id="btnMusicaPrincipal" onclick="alternarMusica()">🎵 Activar música de la patrulla</button>
+      <button type="button" class="btn btn-rojo" id="btnMusicaPrincipal">🎵 Activar música de la patrulla</button>
 
-      <a class="btn btn-secundario" href="https://maps.app.goo.gl/c8HqAmuRdH34Q3ah8?g_st=ac" target="_blank">
+      <a class="btn btn-secundario" href="https://maps.app.goo.gl/c8HqAmuRdH34Q3ah8?g_st=ac" target="_blank" rel="noopener">
         📍 ¡Encontrar nuestra base!
       </a>
 
-      <a class="btn btn-whatsapp" id="btnWhatsapp" href="https://wa.me/50255401753?text=%C2%A1Hola!%20Confirmamos%20nuestra%20asistencia%20al%20cumplea%C3%B1os%20de%20Mathew%20%F0%9F%8E%89" target="_blank">
+      <a class="btn btn-whatsapp" id="btnWhatsapp" href="https://wa.me/50255401753?text=%C2%A1Hola!%20Confirmamos%20nuestra%20asistencia%20al%20cumplea%C3%B1os%20de%20Mathew%20%F0%9F%8E%89" target="_blank" rel="noopener">
         ✅ Confirmar mi asistencia
       </a>
     </main>
@@ -322,7 +323,7 @@
   <!-- BARRA ADMIN (Visible solo con ?admin=1) -->
   <div class="barra-inferior">
     <div class="barra-interna">
-      <select id="selectorInvitado" onchange="aplicarInvitado(this.value)">
+      <select id="selectorInvitado">
         <option value="">General (Sin nombre específico)</option>
         <option value="wilder-lopez">Wilder López y Familia</option>
         <option value="pablo-lopez">Pablo López y Familia</option>
@@ -337,7 +338,7 @@
         <option value="sarita-castillo">Sarita Castillo</option>
         <option value="yeni-castillo">Yeni Castillo</option>
       </select>
-      <button onclick="copiarEnlace()">📋 Compartir invitación</button>
+      <button type="button" id="btnCopiarEnlace">📋 Compartir invitación</button>
       <div class="enlace-preview" id="previewEnlace"></div>
     </div>
   </div>
@@ -376,7 +377,6 @@
         document.getElementById("pasesInvitadoPortada").textContent = "Una misión llena de alegría y diversión.";
       }
 
-      // Personaliza también el mensaje de WhatsApp con el nombre del invitado
       const mensajeWa = datos
         ? `¡Hola! Soy ${nombreFinal} y confirmo nuestra asistencia al cumpleaños de Mathew 🎉`
         : `¡Hola! Confirmamos nuestra asistencia al cumpleaños de Mathew 🎉`;
@@ -386,10 +386,67 @@
       document.getElementById("previewEnlace").textContent = limpio ? `${urlBase}?i=${limpio}` : `${urlBase}`;
     }
 
-    function copiarEnlace() {
-      const texto = document.getElementById("previewEnlace").textContent;
-      navigator.clipboard.writeText(texto).then(() => alert("¡Enlace listo para compartir!
-" + texto));
+    const audioEl = document.getElementById("audioInvitacion");
+    let audioCtx = null, intervaloSynth = null, sonando = false, paso = 0;
+    const notas = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 659.25, 523.25];
+
+    function sonarNotaSynth() {
+      try {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = notas[paso % notas.length];
+        paso++;
+        gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.26);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.28);
+      } catch (e) {}
+    }
+
+    function actualizarBotonMusica() {
+      const btn = document.getElementById("btnMusicaPrincipal");
+      if (btn) btn.textContent = sonando ? "⏸️ Pausar música de la patrulla" : "🎵 Activar música de la patrulla";
+    }
+
+    function alternarMusica() {
+      try {
+        if (!sonando) {
+          const promesa = audioEl.play();
+          if (promesa !== undefined) {
+            promesa.then(() => {
+              sonando = true;
+              actualizarBotonMusica();
+            }).catch(() => {
+              iniciarSintetizador();
+            });
+          } else {
+            iniciarSintetizador();
+          }
+        } else {
+          sonando = false;
+          audioEl.pause();
+          clearInterval(intervaloSynth);
+          actualizarBotonMusica();
+        }
+      } catch (e) {
+        iniciarSintetizador();
+      }
+    }
+
+    function iniciarSintetizador() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          sonando = true;
+          sonarNotaSynth();
+          clearInterval(intervaloSynth);
+          intervaloSynth = setInterval(sonarNotaSynth, 340);
+          actualizarBotonMusica();
+        }
+      } catch (e) {}
     }
 
     function abrirInvitacion() {
@@ -415,40 +472,23 @@
       document.getElementById("segundos").textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, "0");
     }
 
-    const audioEl = document.getElementById("audioInvitacion");
-    let audioCtx = null, intervaloSynth = null, sonando = false, paso = 0;
-    const notas = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 659.25, 523.25];
+    document.getElementById("btnAbrirInvitacion").addEventListener("click", abrirInvitacion);
+    document.getElementById("btnVolverPortada").addEventListener("click", volverPortada);
+    document.getElementById("btnMusicaPrincipal").addEventListener("click", alternarMusica);
 
-    function sonarNotaSynth() {
-      if (!audioCtx) return;
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = notas[paso % notas.length];
-      paso++;
-      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.26);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.28);
-    }
+    document.getElementById("selectorInvitado").addEventListener("change", function() {
+      aplicarInvitado(this.value);
+    });
 
-    function actualizarBotonMusica() {
-      const btn = document.getElementById("btnMusicaPrincipal");
-      if (btn) btn.textContent = sonando ? "⏸️ Pausar música de la patrulla" : "🎵 Activar música de la patrulla";
-    }
-
-    function alternarMusica() {
-      if (!sonando) {
-        audioEl.play().then(() => { sonando = true; actualizarBotonMusica(); }).catch(() => {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          sonando = true; sonarNotaSynth();
-          intervaloSynth = setInterval(sonarNotaSynth, 340);
-          actualizarBotonMusica();
-        });
+    document.getElementById("btnCopiarEnlace").addEventListener("click", function() {
+      const texto = document.getElementById("previewEnlace").textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(() => alert("¡Enlace listo para compartir!
+" + texto));
       } else {
-        sonando = false; audioEl.pause(); clearInterval(intervaloSynth); actualizarBotonMusica();
+        prompt("Copia este enlace:", texto);
       }
-    }
+    });
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("admin") === "1") document.body.classList.add("modo-admin");
